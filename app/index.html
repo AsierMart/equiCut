@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EquiCut Web — Equal Area Shape Divider</title>
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <meta
+      name="description"
+      content="Divide any regular or irregular shape into equal-area portions directly in your browser. 100% private offline AI (MobileSAM) + exact geometry engine."
+    />
+    <script type="module" crossorigin src="./assets/index-CBT4DUNj.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BcA7wf6a.css">
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="brand">
+          <img src="./favicon.png" alt="EquiCut" class="brand-icon" />
+          <div class="brand-text">
+            <h1>EquiCut <span class="badge-web">WEB</span></h1>
+            <p id="subtitle-text" class="subtitle"></p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="btn-webcam" class="btn btn-secondary" type="button">
+            <span class="icon">📷</span>
+            <span data-i18n="camera">Cámara</span>
+          </button>
+          <button id="btn-upload" class="btn btn-secondary" type="button">
+            <span class="icon">🖼️</span>
+            <span data-i18n="upload">Subir foto</span>
+          </button>
+          <input id="file-input" type="file" accept="image/*" hidden />
+          <button id="btn-paste-hint" class="btn btn-secondary" type="button">
+            <span class="icon">📋</span>
+            <span data-i18n="paste">Pegar (Ctrl+V)</span>
+          </button>
+          <button id="btn-clear" class="btn btn-ghost" type="button" title="Limpiar">
+            <span class="icon">🗑️</span>
+            <span data-i18n="clear">Limpiar</span>
+          </button>
+          <button id="btn-lang" class="btn btn-lang" type="button">ES</button>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <main class="workspace">
+        <!-- Left Column: Tools + Interactive Canvas + Summary -->
+        <section class="canvas-column">
+          <!-- Context-aware Tool Strip -->
+          <div class="tool-strip" id="tool-strip">
+            <!-- Photo Mode Tools -->
+            <div id="photo-tools" class="tool-group hidden">
+              <button class="chip active" data-tool="sam_pos" type="button">
+                ✨ <span data-i18n="toolHighlight">IA Resaltar (+)</span>
+              </button>
+              <button class="chip" data-tool="sam_neg" type="button">
+                ✂️ <span data-i18n="toolExclude">IA Excluir (−)</span>
+              </button>
+              <button class="chip" data-tool="contrast" type="button">
+                ⚡ <span data-i18n="toolContrast">Toque rápido</span>
+              </button>
+              <button class="chip" data-tool="polygon" type="button">
+                ⬠ <span data-i18n="toolPolygon">Polígono</span>
+              </button>
+              <button id="btn-undo-prompt" class="chip chip-action" type="button">
+                ↩️ <span data-i18n="undo">Deshacer</span>
+              </button>
+              <button id="btn-exit-photo" class="chip chip-danger" type="button">
+                ✕ <span data-i18n="closePhoto">Quitar foto</span>
+              </button>
+            </div>
+
+            <!-- Blank Canvas Tools -->
+            <div id="blank-tools" class="tool-group">
+              <button class="chip active" data-tool="freehand" type="button">
+                ✏️ <span data-i18n="toolDraw">Dibujar</span>
+              </button>
+              <button class="chip" data-tool="polygon" type="button">
+                ⬠ <span data-i18n="toolPolygon">Polígono</span>
+              </button>
+              <span class="tool-divider"></span>
+              <button class="chip chip-preset" data-preset="blob" type="button" data-i18n="presetIrregular">
+                Irregular
+              </button>
+              <button class="chip chip-preset" data-preset="lshape" type="button" data-i18n="presetLShape">
+                Forma L
+              </button>
+              <button class="chip chip-preset" data-preset="circle" type="button" data-i18n="presetCircle">
+                Círculo
+              </button>
+            </div>
+          </div>
+
+          <!-- Polygon Sub-bar (shown when polygon tool active) -->
+          <div id="polygon-bar" class="sub-bar hidden">
+            <span id="polygon-status" class="sub-bar-text"></span>
+            <div class="sub-bar-actions">
+              <button id="btn-poly-undo" class="btn-link" type="button" data-i18n="undo">Deshacer</button>
+              <button id="btn-poly-clear" class="btn-link" type="button" data-i18n="clear">Limpiar</button>
+            </div>
+          </div>
+
+          <!-- Interactive Square Canvas Wrapper -->
+          <div id="canvas-stage" class="canvas-stage">
+            <canvas id="main-canvas"></canvas>
+
+            <!-- Drag-and-drop overlay -->
+            <div id="drop-overlay" class="drop-overlay hidden">
+              <div class="drop-card">
+                <div class="drop-icon">📥</div>
+                <div data-i18n="dropHere">Suelta tu imagen aquí</div>
+              </div>
+            </div>
+
+            <!-- AI Status / Progress Pill -->
+            <div id="ai-status-pill" class="ai-status-pill hidden">
+              <span class="spinner"></span>
+              <span id="ai-status-text"></span>
+            </div>
+
+            <!-- Zoom Controls -->
+            <div class="zoom-controls">
+              <button id="btn-zoom-out" class="zoom-btn" type="button" title="Zoom -">−</button>
+              <button id="btn-zoom-reset" class="zoom-btn zoom-label" type="button">100%</button>
+              <button id="btn-zoom-in" class="zoom-btn" type="button" title="Zoom +">+</button>
+            </div>
+
+            <!-- Contextual Tip -->
+            <div id="canvas-hint" class="canvas-hint"></div>
+          </div>
+
+          <!-- Summary Bar -->
+          <div id="summary-bar" class="summary-bar">
+            <div class="summary-metrics">
+              <span id="summary-main" class="summary-main">—</span>
+              <span id="summary-scale" class="summary-scale hidden"></span>
+            </div>
+            <div class="summary-actions">
+              <button id="btn-quick-png" class="btn btn-sm btn-primary" type="button">
+                ⬇️ PNG
+              </button>
+              <button id="btn-quick-svg" class="btn btn-sm btn-outline" type="button">
+                📐 SVG
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Column: Controls Panel -->
+        <aside class="controls-column">
+          <!-- Cut Mode -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2 data-i18n="cutModeTitle">Modo de corte</h2>
+              <button id="btn-reset-center" class="btn-link hidden" type="button" data-i18n="resetCenter">
+                Centrar origen
+              </button>
+            </div>
+            <div class="segmented" id="mode-segmented">
+              <button class="seg-btn active" data-mode="RADIAL" type="button" data-i18n="modeRadial">
+                Radial
+              </button>
+              <button class="seg-btn" data-mode="PARALLEL" type="button" data-i18n="modeParallel">
+                Paralelo
+              </button>
+              <button class="seg-btn" data-mode="BSP_GRID" type="button" data-i18n="modeGrid">
+                Rejilla BSP
+              </button>
+            </div>
+
+            <!-- Portions Slider -->
+            <div class="control-row">
+              <div class="control-label-row">
+                <label for="slider-portions" data-i18n="portions">Porciones</label>
+                <span id="val-portions" class="value-badge">5</span>
+              </div>
+              <div class="stepper-slider">
+                <button id="btn-portions-minus" class="round-btn" type="button">−</button>
+                <input id="slider-portions" type="range" min="2" max="20" step="1" value="5" />
+                <button id="btn-portions-plus" class="round-btn" type="button">+</button>
+              </div>
+            </div>
+
+            <!-- Angle Slider -->
+            <div class="control-row">
+              <div class="control-label-row">
+                <label for="slider-angle" data-i18n="angle">Ángulo</label>
+                <span id="val-angle" class="value-badge">0°</span>
+              </div>
+              <input id="slider-angle" type="range" min="0" max="360" step="1" value="0" />
+            </div>
+          </div>
+
+          <!-- Real-World Scale Calibration -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2 data-i18n="scaleTitle">Escala real (opcional)</h2>
+              <span class="tag-pro" data-i18n="scaleTag">Catastro · Cocina</span>
+            </div>
+            <p class="panel-desc" data-i18n="scaleDesc">
+              Indica el área o peso total del objeto para ver la medida exacta de cada porción.
+            </p>
+            <div class="scale-inputs">
+              <input
+                id="input-scale-total"
+                type="number"
+                min="0"
+                step="any"
+                placeholder="Ej. 1200"
+                class="text-input"
+              />
+              <select id="select-scale-unit" class="select-input">
+                <option value="m²">m²</option>
+                <option value="cm²">cm²</option>
+                <option value="ha">ha</option>
+                <option value="ft²">ft²</option>
+                <option value="g">g</option>
+                <option value="kg">kg</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Visual Options -->
+          <div class="panel-card">
+            <h2 data-i18n="displayTitle">Visualización</h2>
+            <div class="toggle-grid">
+              <label class="toggle-item">
+                <input id="chk-fill" type="checkbox" checked />
+                <span data-i18n="showFill">Relleno de color</span>
+              </label>
+              <label class="toggle-item">
+                <input id="chk-labels" type="checkbox" checked />
+                <span data-i18n="showLabels">Etiquetas (%)</span>
+              </label>
+              <label class="toggle-item">
+                <input id="chk-lines" type="checkbox" checked />
+                <span data-i18n="showLines">Líneas de corte</span>
+              </label>
+            </div>
+            <div class="control-row compact">
+              <div class="control-label-row">
+                <label for="slider-opacity" data-i18n="opacity">Opacidad del relleno</label>
+                <span id="val-opacity" class="value-badge">58%</span>
+              </div>
+              <input id="slider-opacity" type="range" min="10" max="90" step="2" value="58" />
+            </div>
+          </div>
+
+          <!-- Export Panel -->
+          <div class="panel-card">
+            <h2 data-i18n="exportTitle">Exportar resultado</h2>
+            <div class="export-buttons">
+              <button id="btn-export-png" class="btn btn-primary btn-block" type="button">
+                🖼️ <span data-i18n="exportPng">Descargar PNG HD (1080px)</span>
+              </button>
+              <button id="btn-export-svg" class="btn btn-outline btn-block" type="button">
+                📐 <span data-i18n="exportSvg">Descargar SVG (Vector / CAD)</span>
+              </button>
+            </div>
+            <p class="privacy-note" data-i18n="privacyNote">
+              🔒 100% local en tu navegador. Ninguna imagen sale de tu dispositivo.
+            </p>
+          </div>
+
+          <!-- Permanent Desktop Sidebar Ad Slot (300x250 AdSense Ready) -->
+          <div class="ad-card ad-sidebar-card" aria-label="Advertisement">
+            <div class="ad-badge" data-i18n="adLabel">Publicidad · AdSense listo</div>
+            <div id="ad-slot-sidebar" class="ad-slot-box ad-slot-300x250">
+              <div class="ad-fallback">
+                <div class="ad-fallback-icon">📱</div>
+                <strong data-i18n="adPromoTitle">¿Prefieres usarlo con cámara y Modo Calco AR?</strong>
+                <p data-i18n="adPromoSub">
+                  Descarga EquiCut gratis en Android para calcar los cortes directamente sobre la mesa.
+                </p>
+                <a
+                  href="https://play.google.com/store/apps/details?id=com.asiermart.equicut"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn btn-sm btn-primary"
+                  data-i18n="adPromoCta"
+                >
+                  Abrir en Google Play
+                </a>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      <!-- Below-the-fold SEO Guide, FAQ & Footer (helps Google Search & AdSense approval) -->
+      <section class="seo-section" aria-labelledby="seo-heading">
+        <div class="seo-intro-card">
+          <h2 id="seo-heading" data-i18n="seoTitle">
+            Cómo dividir cualquier forma irregular en partes de igual área
+          </h2>
+          <p data-i18n="seoIntro"></p>
+          <div class="seo-steps">
+            <div class="seo-step">
+              <h3 data-i18n="seoStep1Title">1. Sube, pega o dibuja</h3>
+              <p data-i18n="seoStep1Desc"></p>
+            </div>
+            <div class="seo-step">
+              <h3 data-i18n="seoStep2Title">2. Detecta con IA o vértices</h3>
+              <p data-i18n="seoStep2Desc"></p>
+            </div>
+            <div class="seo-step">
+              <h3 data-i18n="seoStep3Title">3. Elige cortes y exporta</h3>
+              <p data-i18n="seoStep3Desc"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="seo-faq-card">
+          <h2 data-i18n="faqTitle">Preguntas frecuentes</h2>
+          <div class="faq-list">
+            <details open>
+              <summary data-i18n="faq1Q"></summary>
+              <p data-i18n="faq1A"></p>
+            </details>
+            <details>
+              <summary data-i18n="faq2Q"></summary>
+              <p data-i18n="faq2A"></p>
+            </details>
+            <details>
+              <summary data-i18n="faq3Q"></summary>
+              <p data-i18n="faq3A"></p>
+            </details>
+          </div>
+        </div>
+
+        <footer class="site-footer">
+          <span>© EquiCut</span>
+          <div class="footer-links">
+            <a
+              href="https://asiermart.github.io/equiCut/privacy_policy.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-i18n="footerPrivacy"
+            >
+              Política de Privacidad
+            </a>
+            <a
+              href="https://play.google.com/store/apps/details?id=com.asiermart.equicut"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-i18n="footerAndroid"
+            >
+              App Android (Google Play)
+            </a>
+          </div>
+        </footer>
+      </section>
+    </div>
+
+    <!-- Permanent Sticky Bottom Banner Ad Slot (728x90 Desktop / 320x50 Mobile) -->
+    <div class="sticky-ad-dock" role="complementary" aria-label="Banner Advertisement">
+      <div class="sticky-ad-inner">
+        <span class="ad-pill-mini">AD</span>
+        <div id="ad-slot-bottom" class="ad-slot-bottom">
+          <div class="ad-sticky-fallback">
+            <span data-i18n="adStickyText">EquiCut para Android · Calco AR en vivo sobre objetos reales</span>
+            <a
+              href="https://play.google.com/store/apps/details?id=com.asiermart.equicut"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-sm btn-primary"
+              data-i18n="adStickyCta"
+            >
+              Descargar App
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Webcam Modal -->
+    <div id="webcam-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 data-i18n="webcamTitle">Capturar desde cámara</h3>
+          <button id="btn-webcam-close" class="icon-close" type="button">✕</button>
+        </div>
+        <div class="webcam-viewport">
+          <video id="webcam-video" autoplay playsinline muted></video>
+          <div class="webcam-frame"></div>
+        </div>
+        <p id="webcam-error" class="error-text hidden"></p>
+        <div class="modal-footer">
+          <button id="btn-webcam-flip" class="btn btn-secondary hidden" type="button">
+            🔄 <span data-i18n="flipCamera">Cambiar cámara</span>
+          </button>
+          <button id="btn-webcam-capture" class="btn btn-primary" type="button">
+            📸 <span data-i18n="capturePhoto">Capturar foto</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+
+  </body>
+</html>
